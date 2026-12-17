@@ -86,6 +86,10 @@ return {
 			Arguments = {},
 			Style = `CommandColor`
 		},
+		[`END`] = {
+			Arguments = {},
+			Style = `CommandColor`
+		},
 		[`ENTERCOMBAT`] = {
 			Arguments = {},
 			Style = `CommandColor`
@@ -131,6 +135,10 @@ return {
 			Style = `CommandColor`
 		},
 		[`SETRUNNING`] = {
+			Arguments = {},
+			Style = `CommandColor`
+		},
+		[`SET`] = {
 			Arguments = {},
 			Style = `CommandColor`
 		},

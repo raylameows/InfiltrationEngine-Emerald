@@ -9,7 +9,7 @@ end
 local Tokenizer = {}
 
 local function ReadUntil(chars: {string}, start: number, terminators: {string}?, includeTerminator: boolean?): (string, number)
-	if not terminators then terminators = {` `, `\n`, "{"} end
+	if not terminators then terminators = {` `, `\t`, `\n`, "{", `]`, "}", ")"} end
 
 	local full = ``
 	local index = start
@@ -17,7 +17,7 @@ local function ReadUntil(chars: {string}, start: number, terminators: {string}?,
 	while chars[index] do
 		local matched
 		for _, term in terminators do
-			if utf8lib.sub(source, index, index + utf8lib.len(term) - 1) == term then
+			if utf8lib.sub(source, index, index + utf8lib.len(term) - 1) == term and index ~= start then
 				matched = term
 				break
 			end
@@ -34,7 +34,7 @@ local function ReadUntil(chars: {string}, start: number, terminators: {string}?,
 		full ..= chars[index]
 		index += 1
 	end
-
+	
 	return full, index
 end
 
@@ -42,6 +42,7 @@ function Tokenizer.FromSource(self: Tokenizer, language: string, source: string)
 	local tokens = {}
 	local data = {}
 	local chars = utf8lib.chars(source)
+	local context = {}
 	local iter = Languages[language].Rules(chars, ReadUntil)
 	
 	local index = 1
@@ -56,7 +57,7 @@ function Tokenizer.FromSource(self: Tokenizer, language: string, source: string)
 	
 	while chars[index] do
 		local tokenType, token
-		tokenType, token, index = iter(index)
+		tokenType, token, index = iter(index, context)
 		Push(tokenType, token)
 	end
 	

@@ -267,6 +267,7 @@ function Interface.new(root: {[any]: any}): Interface
 	self.Toggle.MouseButton1Down:Connect(function()
 		if activated then
 			activated = false
+			self.Input:ReleaseFocus()
 			TweenService:Create(self.Holder, tinfo, {Position = UDim2.fromScale(0, 1)}):Play()
 			TweenService:Create(self.Toggle, tinfo, {Rotation = 180}):Play()
 		else

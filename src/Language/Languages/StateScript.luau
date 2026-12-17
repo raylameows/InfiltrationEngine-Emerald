@@ -1,3 +1,40 @@
+local Settings = require(`../../Shared/Settings`)
+
+local expressionChars = {
+	Parenthesis = {"(", ")"},
+	Bitwise = {"&&", "||", "!"},
+	Comparisons = {"<=", ">=", "<", ">", "==", "~="},
+	Math = {"+", "-", "*", "/", "^", "%"},
+	Functions = {"RNG", "FLOOR", "CEIL", "HASH", "MATCH"},
+}
+
+local function CheckLineStart(chars: {string}, index: number): boolean
+	index -= 1
+	while index > 0 and string.find(chars[index], "[ \t%*]") do
+		index -= 1
+	end
+	return index <= 0 or chars[index] == "\n"
+end
+
+local function GetExpressionChars(): {string}
+	local returnChars = {}
+	for setting, chars in pairs(expressionChars) do
+		if not Settings:Get(`Color{setting}`) then continue end
+		table.move(chars, 1, #chars, #returnChars + 1, returnChars)
+	end
+	return returnChars
+end
+
+local function IsExpressionChar(chars: {string}, index: number): number?
+	local endIndex
+	for exprCharId, exprChar in ipairs(GetExpressionChars()) do
+		endIndex = index + exprChar:len() - 1
+		if endIndex <= #chars and exprChar == table.concat(chars, "", index, index + exprChar:len() - 1) then
+			return endIndex
+		end
+	end
+end
+
 return {
 	Instances = {
 		{
@@ -25,56 +62,90 @@ return {
 		`Expression`
 	},
 	Rules = function(chars: {string}, ReadUntil: ({string}, number, {string}?, boolean?) -> (string, number))
-		return function(index: number)
+		return function(index: number, context: {string})
 			local char = chars[index]
 			local prev = chars[index - 1]
 			local next = chars[index + 1]
+			local isLineStart = CheckLineStart(chars, index)
+			local currentContext = context[#context]
+			local isExpression = currentContext and currentContext:sub(1, 10) == `Expression`
 			
-			if char == `*` then
+			if isLineStart and char == `*` then
 				index += 1
 				return `Preprocessor`, char, index
-			elseif char == `:` then
+			elseif isLineStart and char == `:` then
 				local full
 				full, index = ReadUntil(chars, index)
 				return `Label`, full, index
-			elseif char == `#` and prev ~= `\n` then
-				local full
-				full, index = ReadUntil(chars, index)
-				return `Private`, full, index
-			elseif char == `[` and next == `[` then
-				local full
-				full, index = ReadUntil(chars, index, {`]]`}, true)
-				return `Expr`, full, index
-			elseif char == `[` then
-				local full
-				full, index = ReadUntil(chars, index, {`]`}, true)
-				return `String`, full, index
+			elseif char == `[` and isExpression then
+				table.insert(context, `String`)
+				index += 1
+				return `Expr`, char, index
+			elseif char == `[` and not currentContext then
+				table.insert(context, `ExpressionSquare`)
+				index += 1
+				return `String`, char, index
+			elseif char == "{" and currentContext == `String` then
+				table.insert(context, `ExpressionCurly`)
+				index += 1
+				return `String`, char, index
 			elseif char == "{" then
-				local full
-				full, index = ReadUntil(chars, index, {`}`}, true)
-				return `Expression`, full, index
+				table.insert(context, `ExpressionPre`)
+				index += 1
+				return `Expression`, char, index
+			elseif char == "}" and currentContext == `ExpressionCurly` or char == `]` and currentContext == `ExpressionSquare` then
+				table.remove(context)
+				index += 1
+				return `String`, char, index
+			elseif char == "}" and currentContext == `ExpressionPre` then
+				table.remove(context)
+				index += 1
+				return `Expression`, char, index
+			elseif char == `]` and currentContext == `String` then
+				table.remove(context)
+				index += 1
+				return `Expr`, char, index
 			elseif char == `\n` then
 				index += 1
 				return `Newline`, char, index
-			elseif char == ` ` then
+			elseif char == ` ` or char == `\t` then
 				index += 1
 				return `Whitespace`, char, index
-			elseif tonumber(char) then
+			elseif currentContext == `String` then
+				local full
+				full, index = ReadUntil(chars, index)
+				return `Expr`, full, index
+			elseif char == `#` and not isLineStart then
+				local full
+				full, index = ReadUntil(chars, index)
+				return `Private`, full, index
+			elseif char == "(" and Settings:Get(`ColorParenthesis`) and isExpression then
+				index += 1
+				return `String`, char, index
+			elseif char == "(" then
+				index += 1
+				return `Base`, char, index
+			elseif tonumber(char) or char == "-" and tonumber(next) then
 				local full
 				full, index = ReadUntil(chars, index)
 				return `Number`, full, index
-			elseif (prev == `\n` or index == 1) and char == `;` then
+			elseif isLineStart and char == `;` then
 				local full
 				full, index = ReadUntil(chars, index, {`\n`})
 				return `Comment`, full, index
-			elseif (prev == `\n` or index == 1) and char == `#` then
+			elseif isLineStart and char == `#` then
 				local full
 				full, index = ReadUntil(chars, index)
 				return `ExtensionCommand`, full, index
-			elseif prev == `\n` or prev == `*` or index == 1 then
+			elseif isLineStart then
 				local full
 				full, index = ReadUntil(chars, index)
 				return `Command`, full, index
+			elseif isExpression and IsExpressionChar(chars, index) or char == "!" and not currentContext then
+				local endIndex = IsExpressionChar(chars, index)
+				local full = table.concat(chars, "", index, endIndex)
+				index = endIndex + 1
+				return `String`, full, index
 			else
 				local full
 				full, index = ReadUntil(chars, index)

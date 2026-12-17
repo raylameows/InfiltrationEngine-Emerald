@@ -1,7 +1,7 @@
 local plugin = require(`../Core/Plugin`)()
 local Functions = {}
 local function GetIndex(category: number, order: number)
-	return tonumber(`{category}000{order}`)
+	return tonumber(`{category}0000`) + order
 end
 local Categories = {
 	[`1-Appearance`] = {
@@ -109,6 +109,33 @@ local Categories = {
 				Display = `Text Color`,
 				Default = Color3.fromRGB(204, 204, 204)
 			}
+		},
+		[`3-Expressions`] = {
+			ColorParenthesis = {
+				Index = GetIndex(3, 1),
+				Display = `Color Parenthesis`,
+				Default = true,
+			},
+			ColorBitwise = {
+				Index = GetIndex(3, 2),
+				Display = `Color Bitwise Operators`,
+				Default = true,
+			},
+			ColorComparisons = {
+				Index = GetIndex(3, 3),
+				Display = `Color Comparisons`,
+				Default = true,
+			},
+			ColorFunctions = {
+				Index = GetIndex(3, 4),
+				Display = `Color Functions`,
+				Default = true,
+			},
+			ColorMath = {
+				Index = GetIndex(3, 5),
+				Display = `Color Math Operators`,
+				Default = true,
+			},
 		}
 	},
 	
